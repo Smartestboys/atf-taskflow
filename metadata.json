@@ -1,0 +1,6 @@
+{
+  "name": "ATF TaskFlow",
+  "description": "A secure, responsive task list and productivity web application powered by Firebase Authentication and Cloud Firestore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
