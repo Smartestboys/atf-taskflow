@@ -108,7 +108,7 @@ export function AuthPage({ mode, onModeChange }: AuthPageProps) {
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-slate-50">
       {/* Left Brand Panel (Navy) */}
-      <aside className="lg:col-span-5 bg-slate-900 text-white px-8 py-12 lg:px-14 lg:py-16 flex flex-col justify-between relative overflow-hidden">
+      <aside className="lg:col-span-5 bg-slate-900 text-white px-6 py-8 sm:px-8 sm:py-10 lg:px-14 lg:py-16 flex flex-col justify-between relative overflow-hidden">
         <div
           className="absolute inset-0 opacity-[0.07] pointer-events-none"
           style={{
@@ -120,7 +120,7 @@ export function AuthPage({ mode, onModeChange }: AuthPageProps) {
         />
 
         <div className="relative z-10">
-          <div className="flex items-center gap-3 mb-12">
+          <div className="flex items-center gap-3 mb-6 lg:mb-12">
             <div className="w-10 h-10 rounded-lg bg-teal-600 flex items-center justify-center shrink-0">
               <CheckSquare className="w-5 h-5 text-white" aria-hidden="true" />
             </div>
@@ -129,15 +129,15 @@ export function AuthPage({ mode, onModeChange }: AuthPageProps) {
             </span>
           </div>
 
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-white leading-tight [text-wrap:balance] mb-5">
+          <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight text-white leading-tight [text-wrap:balance] mb-3 lg:mb-5">
             Structured task management built for focus and clarity.
           </h1>
-          <p className="text-slate-300 text-base leading-relaxed max-w-md">
+          <p className="text-slate-300 text-sm sm:text-base leading-relaxed max-w-md">
             Organize dedicated workstreams, track open deliverables, and keep every task synchronized across all your devices.
           </p>
         </div>
 
-        <div className="relative z-10 mt-12 pt-8 border-t border-slate-800 space-y-4">
+        <div className="relative z-10 hidden sm:block mt-8 lg:mt-12 pt-6 lg:pt-8 border-t border-slate-800 space-y-3.5 lg:space-y-4">
           <div className="flex items-start gap-3">
             <span className="font-mono text-xs font-semibold text-teal-400 mt-0.5 tabular-nums">
               01.
@@ -166,8 +166,8 @@ export function AuthPage({ mode, onModeChange }: AuthPageProps) {
       </aside>
 
       {/* Right Auth Form Panel (White / Slate Canvas) */}
-      <main className="lg:col-span-7 flex items-center justify-center p-6 sm:p-10 lg:p-16">
-        <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-8 sm:p-10">
+      <main className="lg:col-span-7 flex items-center justify-center p-4 sm:p-10 lg:p-16">
+        <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-6 sm:p-10">
           <div className="mb-8">
             <h2 className="font-display text-2xl font-semibold text-slate-900 tracking-tight mb-2">
               {isForgot

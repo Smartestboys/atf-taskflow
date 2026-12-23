@@ -2,7 +2,7 @@
 
 ## What the Application Does
 
-ATF TaskFlow is a secure, responsive multi-list task management web application built for the ATF AI Challenge Warmup Exercise. Authenticated users can register and sign in with email and password, request password reset emails (`sendPasswordResetEmail`), create and manage personal task lists, add and edit tasks, mark tasks completed or reopen them, view live remaining open-task counts per list and across their workspace, and delete lists or tasks with explicit confirmation. All user data is persisted server-side in Cloud Firestore and strictly isolated per authenticated user via Firebase Security Rules.
+ATF TaskFlow is a secure, responsive multi-list task management web application built for the ATF AI Challenge Warmup Exercise. Authenticated users can register and sign in with email and password, request password reset emails (`sendPasswordResetEmail`), create and manage personal task lists, browse tasks per list or across the unified **All Tasks** view, filter by status or live search, sort tasks, edit open or completed tasks inline, mark tasks completed or reopen them with one-click Undo, clear completed tasks in bulk, view live progress bars and open-task counts, and delete lists or tasks with explicit confirmation. All user data is persisted server-side in Cloud Firestore and strictly isolated per authenticated user via Firebase Security Rules.
 
 ## Technology Stack
 
@@ -54,7 +54,7 @@ ATF TaskFlow is a secure, responsive multi-list task management web application 
 
 1. Ensure Email/Password authentication is enabled in the Firebase Console and `firestore.rules` has been audited and deployed.
 2. Build the production bundle (`npm run build`) to output static assets into `dist/`.
-3. Deploy via Firebase Hosting (`firebase deploy --only hosting,firestore:rules`) or publish directly from AI Studio once all verification tests pass.
+3. Deploy the static `dist/` output to Vercel (the included `vercel.json` configures SPA fallback rewrites for client-side routes such as `/login`, `/register`, `/forgot-password`, and `/dashboard`), Firebase Hosting (`firebase deploy --only hosting,firestore:rules`), or another static host. Remember to add your production domain under Firebase Console → Authentication → Settings → Authorized domains.
 
 ## Known Issues
 

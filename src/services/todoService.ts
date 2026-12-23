@@ -28,6 +28,30 @@ function assertValidId(id: string, label: string) {
   }
 }
 
+function assertValidListName(rawName: string): string {
+  const name = rawName.trim();
+  if (!name) {
+    throw new Error('List name cannot be empty.');
+  }
+  if (name.length > MAX_LIST_NAME_LENGTH) {
+    throw new Error(`List name must be ${MAX_LIST_NAME_LENGTH} characters or fewer.`);
+  }
+  return name;
+}
+
+function assertValidTaskDescription(rawDescription: string): string {
+  const description = rawDescription.trim();
+  if (!description) {
+    throw new Error('Task description cannot be empty.');
+  }
+  if (description.length > MAX_TASK_DESCRIPTION_LENGTH) {
+    throw new Error(
+      `Task description must be ${MAX_TASK_DESCRIPTION_LENGTH} characters or fewer.`,
+    );
+  }
+  return description;
+}
+
 export function subscribeToUserLists(
   uid: string,
   onData: (lists: TaskList[]) => void,
@@ -120,10 +144,7 @@ export function subscribeToUserTasks(
 
 export async function createTaskList(uid: string, rawName: string): Promise<string> {
   assertValidId(uid, 'user');
-  const name = rawName.trim().slice(0, MAX_LIST_NAME_LENGTH);
-  if (!name) {
-    throw new Error('List name cannot be empty.');
-  }
+  const name = assertValidListName(rawName);
 
   const ref = doc(collection(db, 'lists'));
   const path = `lists/${ref.id}`;
@@ -142,10 +163,7 @@ export async function createTaskList(uid: string, rawName: string): Promise<stri
 
 export async function renameTaskList(listId: string, rawName: string): Promise<void> {
   assertValidId(listId, 'list');
-  const name = rawName.trim().slice(0, MAX_LIST_NAME_LENGTH);
-  if (!name) {
-    throw new Error('List name cannot be empty.');
-  }
+  const name = assertValidListName(rawName);
 
   const path = `lists/${listId}`;
   try {
@@ -200,6 +218,33 @@ export async function deleteTaskListWithTasks(
   }
 }
 
+export async function clearCompletedTasks(
+  uid: string,
+  taskIds: string[],
+): Promise<number> {
+  assertValidId(uid, 'user');
+  if (taskIds.length === 0) return 0;
+
+  for (const id of taskIds) {
+    assertValidId(id, 'task');
+  }
+
+  const BATCH_LIMIT = 450;
+  try {
+    for (let i = 0; i < taskIds.length; i += BATCH_LIMIT) {
+      const chunk = taskIds.slice(i, i + BATCH_LIMIT);
+      const batch = writeBatch(db);
+      for (const taskId of chunk) {
+        batch.delete(doc(db, 'tasks', taskId));
+      }
+      await batch.commit();
+    }
+    return taskIds.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'tasks');
+  }
+}
+
 export async function createTask(
   uid: string,
   listId: string,
@@ -207,10 +252,7 @@ export async function createTask(
 ): Promise<string> {
   assertValidId(uid, 'user');
   assertValidId(listId, 'list');
-  const description = rawDescription.trim().slice(0, MAX_TASK_DESCRIPTION_LENGTH);
-  if (!description) {
-    throw new Error('Task description cannot be empty.');
-  }
+  const description = assertValidTaskDescription(rawDescription);
 
   const ref = doc(collection(db, 'tasks'));
   const path = `tasks/${ref.id}`;
@@ -235,10 +277,7 @@ export async function updateTaskDescription(
   rawDescription: string,
 ): Promise<void> {
   assertValidId(taskId, 'task');
-  const description = rawDescription.trim().slice(0, MAX_TASK_DESCRIPTION_LENGTH);
-  if (!description) {
-    throw new Error('Task description cannot be empty.');
-  }
+  const description = assertValidTaskDescription(rawDescription);
 
   const path = `tasks/${taskId}`;
   try {

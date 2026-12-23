@@ -77,16 +77,15 @@ export function getFriendlyAuthError(
     case 'auth/too-many-requests':
       return 'Too many attempts. Please wait a moment before trying again.';
     case 'auth/network-request-failed':
-      return 'Network error while contacting authentication servers. Check your connection.';
+      return 'Network error while contacting authentication servers. Check your connection and try again.';
     case 'auth/operation-not-allowed':
       return 'Email/Password sign-in is not yet enabled in the Firebase Console for this project. Enable it under Authentication → Sign-in method.';
+    case 'auth/internal-error':
+      return 'Authentication service encountered a temporary error. Please try again.';
     default:
-      if (error instanceof Error && error.message) {
-        return error.message;
-      }
       return context === 'reset'
-        ? 'Unable to send password reset email. Please try again.'
-        : 'Authentication failed. Please try again.';
+        ? 'Unable to send password reset email. Please check your connection and try again.'
+        : 'Unable to complete authentication. Please try again.';
   }
 }
 
@@ -100,11 +99,29 @@ export function getFriendlyFirestoreError(error: unknown): string {
     if (parsed.error?.includes('Quota exceeded')) {
       return 'Firestore free-tier daily quota exceeded. Quota resets at midnight Pacific time.';
     }
-    if (parsed.error) {
-      return parsed.error;
+    if (
+      parsed.error?.includes('offline') ||
+      parsed.error?.includes('unavailable') ||
+      parsed.error?.includes('network')
+    ) {
+      return 'You appear to be offline. Changes will sync once your connection is restored.';
     }
+    if (parsed.error?.includes('not-found')) {
+      return 'This item no longer exists. It may have been deleted from another device.';
+    }
+    return 'A database error occurred while syncing your data. Please try again.';
   } catch {
-    // Fall back to plain message
+    if (
+      raw.includes('cannot be empty') ||
+      raw.includes('characters or fewer') ||
+      raw.includes('Invalid ') ||
+      raw.includes('You must be signed in')
+    ) {
+      return raw;
+    }
+    if (raw.toLowerCase().includes('network') || raw.toLowerCase().includes('offline')) {
+      return 'Network connection error. Please check your internet connection and try again.';
+    }
+    return 'An unexpected error occurred while saving your changes. Please try again.';
   }
-  return raw || 'An unexpected database error occurred.';
 }

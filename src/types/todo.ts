@@ -24,8 +24,18 @@ export interface Task {
   updatedAt: Timestamp | null;
 }
 
+export interface ListTaskStats {
+  open: number;
+  completed: number;
+  total: number;
+  completionRate: number;
+}
+
 export type TaskStatusFilter = 'all' | 'open' | 'completed';
+
+export type TaskSortOption = 'open-first' | 'newest' | 'oldest' | 'alpha';
 
 export type WorkspaceView =
   | { type: 'overview' }
+  | { type: 'all-tasks'; initialFilter?: TaskStatusFilter }
   | { type: 'list'; listId: string };

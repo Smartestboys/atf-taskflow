@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckSquare, Loader2, Menu } from 'lucide-react';
+import { CheckSquare, Loader2, Menu, RefreshCw, WifiOff } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthPage, type AuthMode } from './components/AuthPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -7,6 +7,7 @@ import { Sidebar } from './components/Sidebar';
 import { TaskWorkspace } from './components/TaskWorkspace';
 import { getFriendlyFirestoreError } from './lib/authErrors';
 import {
+  clearCompletedTasks,
   createTask,
   createTaskList,
   deleteTask,
@@ -17,7 +18,12 @@ import {
   toggleTaskCompletion,
   updateTaskDescription,
 } from './services/todoService';
-import type { Task, TaskList, WorkspaceView } from './types/todo';
+import type {
+  ListTaskStats,
+  Task,
+  TaskList,
+  WorkspaceView,
+} from './types/todo';
 
 function getInitialAuthMode(): AuthMode {
   if (typeof window !== 'undefined') {
@@ -36,9 +42,25 @@ function DashboardShell() {
   const [listsLoaded, setListsLoaded] = useState(false);
   const [tasksLoaded, setTasksLoaded] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
+  const [isOffline, setIsOffline] = useState(
+    typeof navigator !== 'undefined' ? !navigator.onLine : false,
+  );
 
   const [activeView, setActiveView] = useState<WorkspaceView>({ type: 'overview' });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Track real browser connectivity for Android / Chromebook offline feedback
+  useEffect(() => {
+    const handleOnline = () => setIsOffline(false);
+    const handleOffline = () => setIsOffline(true);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   // Sync URL cleanly for unauthenticated vs authenticated routes
   useEffect(() => {
@@ -108,7 +130,7 @@ function DashboardShell() {
       unsubLists();
       unsubTasks();
     };
-  }, [authReady, uid]);
+  }, [authReady, uid, retryNonce]);
 
   // If the currently viewed list is deleted, fall back to Overview
   useEffect(() => {
@@ -121,17 +143,38 @@ function DashboardShell() {
     }
   }, [activeView, lists, listsLoaded]);
 
-  const openCountByList = useMemo(() => {
-    const counts: Record<string, number> = {};
+  // Single O(L + T) pass for all per-list counts and progress rates
+  const { statsByList, openCountByList, totalOpenTasks } = useMemo(() => {
+    const stats: Record<string, ListTaskStats> = {};
+    const openOnly: Record<string, number> = {};
     for (const list of lists) {
-      counts[list.id] = 0;
+      stats[list.id] = { open: 0, completed: 0, total: 0, completionRate: 0 };
+      openOnly[list.id] = 0;
     }
+    let totalOpen = 0;
     for (const task of tasks) {
-      if (!task.completed) {
-        counts[task.listId] = (counts[task.listId] ?? 0) + 1;
+      if (!stats[task.listId]) {
+        stats[task.listId] = { open: 0, completed: 0, total: 0, completionRate: 0 };
+        openOnly[task.listId] = 0;
+      }
+      stats[task.listId].total += 1;
+      if (task.completed) {
+        stats[task.listId].completed += 1;
+      } else {
+        stats[task.listId].open += 1;
+        openOnly[task.listId] += 1;
+        totalOpen += 1;
       }
     }
-    return counts;
+    for (const id of Object.keys(stats)) {
+      const s = stats[id];
+      s.completionRate = s.total > 0 ? Math.round((s.completed / s.total) * 100) : 0;
+    }
+    return {
+      statsByList: stats,
+      openCountByList: openOnly,
+      totalOpenTasks: totalOpen,
+    };
   }, [lists, tasks]);
 
   const handleCreateList = async (name: string) => {
@@ -203,6 +246,15 @@ function DashboardShell() {
     }
   };
 
+  const handleClearCompleted = async (taskIds: string[]): Promise<number> => {
+    if (!uid) throw new Error('You must be signed in to clear completed tasks.');
+    try {
+      return await clearCompletedTasks(uid, taskIds);
+    } catch (err) {
+      throw new Error(getFriendlyFirestoreError(err));
+    }
+  };
+
   if (!authReady) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6">
@@ -221,16 +273,19 @@ function DashboardShell() {
     return <AuthPage mode={authMode} onModeChange={setAuthMode} />;
   }
 
-  const activeListName =
+  const activeBreadcrumbLabel =
     activeView.type === 'list'
       ? lists.find((l) => l.id === activeView.listId)?.name ?? 'Task List'
-      : 'Overview';
+      : activeView.type === 'all-tasks'
+        ? 'All Tasks'
+        : 'Overview';
 
   return (
     <div className="min-h-screen bg-slate-50 flex">
       <Sidebar
         lists={lists}
         openCountByList={openCountByList}
+        totalOpenTasks={totalOpenTasks}
         activeView={activeView}
         userEmail={user.email ?? 'Signed-in user'}
         userName={user.displayName}
@@ -249,7 +304,7 @@ function DashboardShell() {
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-teal-600"
+              className="lg:hidden min-h-[42px] min-w-[42px] inline-flex items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-teal-600"
             >
               <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -257,7 +312,7 @@ function DashboardShell() {
               <button
                 type="button"
                 onClick={() => setActiveView({ type: 'overview' })}
-                className="text-slate-500 hover:text-slate-900 font-medium whitespace-nowrap transition-colors"
+                className="text-slate-500 hover:text-slate-900 font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-teal-600 rounded"
               >
                 Workspace
               </button>
@@ -265,7 +320,7 @@ function DashboardShell() {
                 /
               </span>
               <h1 className="font-display font-semibold text-slate-900 truncate">
-                {activeListName}
+                {activeBreadcrumbLabel}
               </h1>
             </nav>
           </div>
@@ -277,19 +332,39 @@ function DashboardShell() {
 
         {/* Main Content Viewport */}
         <main className="flex-1 p-4 sm:p-8 max-w-6xl w-full mx-auto">
+          {isOffline && (
+            <div
+              role="status"
+              className="mb-5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900 flex items-center gap-2.5"
+            >
+              <WifiOff className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
+              <span>
+                You are currently offline. Viewing cached data—changes will sync when you reconnect.
+              </span>
+            </div>
+          )}
+
           {syncError && (
             <div
               role="alert"
-              className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800"
+              className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
-              {syncError}
+              <span>{syncError}</span>
+              <button
+                type="button"
+                onClick={() => setRetryNonce((n) => n + 1)}
+                className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white border border-red-200 text-xs font-medium text-red-700 hover:bg-red-100/60 focus-visible:outline-2 focus-visible:outline-red-600 transition-colors whitespace-nowrap self-start sm:self-auto"
+              >
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Retry</span>
+              </button>
             </div>
           )}
 
           <TaskWorkspace
             lists={lists}
             tasks={tasks}
-            openCountByList={openCountByList}
+            statsByList={statsByList}
             activeView={activeView}
             isLoadingData={!listsLoaded || !tasksLoaded}
             onSelectView={setActiveView}
@@ -300,6 +375,7 @@ function DashboardShell() {
             onUpdateTaskDescription={handleUpdateTaskDescription}
             onToggleTaskCompletion={handleToggleTaskCompletion}
             onDeleteTask={handleDeleteTask}
+            onClearCompleted={handleClearCompleted}
           />
         </main>
       </div>
